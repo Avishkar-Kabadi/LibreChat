@@ -1,0 +1,56 @@
+services:
+  api:
+    image: brucewayne28/librechat-custom:latest
+    container_name: LibreChat
+    ports:
+      - "3080:3080"
+    environment:
+      - HOST=0.0.0.0
+      - MONGO_URI=${MONGO_URI}
+      - MEILI_HOST=http://meilisearch:7700
+      - RAG_PORT=8000
+      - RAG_API_URL=http://rag_api:8000
+    depends_on:
+      - rag_api
+      - meilisearch
+      - vectordb
+    restart: always
+
+  admin-panel:
+    image: brucewayne28/oda-admin-panel:latest
+    container_name: admin-panel
+    ports:
+      - "3001:3001"
+    environment:
+      - MONGO_URI=${MONGO_URI}
+    restart: always
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.35.1
+    container_name: chat-meilisearch
+    environment:
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+    restart: always
+
+  vectordb:
+    image: pgvector/pgvector:0.8.0-pg15-trixie
+    container_name: vectordb
+    environment:
+      POSTGRES_DB: mydatabase
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+    restart: always
+
+  rag_api:
+    image: registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite:latest
+    container_name: rag_api
+    environment:
+      - DB_HOST=vectordb
+      - RAG_PORT=8000
+    depends_on:
+      - vectordb
+    restart: always
+
+volumes:
+  pgdata2:

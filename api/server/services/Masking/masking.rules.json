@@ -1,0 +1,119 @@
+{
+  "version": "1.0.0",
+  "description": "Default PII & secret masking ruleset for LibreChat",
+  "rules": [
+    {
+      "id": "EMAIL",
+      "label": "Email Address",
+      "enabled": true,
+      "action": "mask",
+      "token": "EMAIL",
+      "priority": 10,
+      "description": "Detects email addresses"
+    },
+    {
+      "id": "PHONE",
+      "label": "Phone Number",
+      "enabled": true,
+      "action": "mask",
+      "token": "PHONE",
+      "priority": 20,
+      "description": "Detects international phone numbers"
+    },
+    {
+      "id": "CREDIT_CARD",
+      "label": "Credit Card Number",
+      "enabled": true,
+      "action": "mask",
+      "token": "CREDIT_CARD",
+      "priority": 30,
+      "description": "Detects credit card numbers (Luhn-validated)"
+    },
+    {
+      "id": "IBAN",
+      "label": "IBAN Bank Account",
+      "enabled": true,
+      "action": "mask",
+      "token": "IBAN",
+      "priority": 40,
+      "description": "Detects International Bank Account Numbers"
+    },
+    {
+      "id": "URL",
+      "label": "URL",
+      "enabled": true,
+      "action": "mask",
+      "token": "URL",
+      "priority": 50,
+      "description": "Detects URLs with http/https schemes"
+    },
+    {
+      "id": "ID_NUMBER",
+      "label": "ID / SSN",
+      "enabled": true,
+      "action": "mask",
+      "token": "ID_NUMBER",
+      "priority": 60,
+      "description": "Detects US Social Security Numbers and national ID patterns"
+    },
+    {
+      "id": "API_KEY",
+      "label": "Generic API Key",
+      "enabled": true,
+      "action": "mask",
+      "token": "API_KEY",
+      "priority": 70,
+      "description": "Detects generic high-entropy API key patterns"
+    },
+    {
+      "id": "TOKEN",
+      "label": "Bearer / JWT Token",
+      "enabled": true,
+      "action": "mask",
+      "token": "TOKEN",
+      "priority": 80,
+      "description": "Detects JWT and bearer tokens"
+    },
+    {
+      "id": "NAME",
+      "label": "Person Name",
+      "enabled": true,
+      "action": "mask",
+      "token": "NAME",
+      "priority": 90,
+      "description": "Detects common name patterns (disabled by default — high false-positive rate)"
+    },
+    {
+      "id": "AWS_KEY",
+      "label": "AWS Access Key",
+      "enabled": true,
+      "action": "block",
+      "priority": 1,
+      "description": "AWS Access Key IDs — BLOCKED, not masked"
+    },
+    {
+      "id": "AWS_SECRET",
+      "label": "AWS Secret Access Key",
+      "enabled": true,
+      "action": "block",
+      "priority": 2,
+      "description": "AWS Secret Access Keys — BLOCKED, not masked"
+    },
+    {
+      "id": "PRIVATE_KEY",
+      "label": "Private Key / Certificate",
+      "enabled": true,
+      "action": "block",
+      "priority": 3,
+      "description": "PEM private keys and certificates — BLOCKED"
+    },
+    {
+      "id": "ENV_SECRET",
+      "label": ".env-style Secret",
+      "enabled": true,
+      "action": "block",
+      "priority": 4,
+      "description": "KEY=VALUE pairs that look like .env secrets — BLOCKED"
+    }
+  ]
+}
