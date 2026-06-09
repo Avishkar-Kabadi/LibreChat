@@ -8,6 +8,7 @@ const {
   messageIpLimiter,
   configMiddleware,
   messageUserLimiter,
+  piiUnmask,
 } = require('~/server/middleware');
 const { saveMessage } = require('~/models');
 const responses = require('./responses');
@@ -56,7 +57,7 @@ router.use('/', v1);
  * @description Sends sync event with resume state, replays missed chunks, then streams live
  * @query resume=true - Indicates this is a reconnection (sends sync event)
  */
-router.get('/chat/stream/:streamId', async (req, res) => {
+router.get('/chat/stream/:streamId', piiUnmask, async (req, res) => {
   const { streamId } = req.params;
   const isResume = req.query.resume === 'true';
 

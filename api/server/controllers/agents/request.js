@@ -13,6 +13,27 @@ const { disposeClient, clientRegistry, requestDataMap } = require('~/server/clea
 const { handleAbortError } = require('~/server/middleware');
 const { logViolation } = require('~/cache');
 const { saveMessage, getConvo } = require('~/models');
+const { unmaskText } = require('~/server/services/Masking/masking.service');
+
+async function unmaskMessage(message, conversationId) {
+  if (!message || process.env.MASKING_ENABLED === 'false') {
+    return message;
+  }
+  if (typeof message.text === 'string' && message.text.includes('[')) {
+    message.text = await unmaskText(message.text, conversationId);
+  }
+  if (Array.isArray(message.content)) {
+    for (let part of message.content) {
+      if (part && typeof part.text === 'string' && part.text.includes('[')) {
+        part.text = await unmaskText(part.text, conversationId);
+      }
+      if (part && part.type && typeof part[part.type] === 'string' && part[part.type].includes('[')) {
+        part[part.type] = await unmaskText(part[part.type], conversationId);
+      }
+    }
+  }
+  return message;
+}
 
 function createCloseHandler(abortController) {
   return function (manual) {
@@ -175,6 +196,8 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
         if (req.body?.agent_id) {
           partialMessage.agent_id = req.body.agent_id;
         }
+
+        await unmaskMessage(partialMessage, responseConversationId);
 
         await saveMessage(
           {
@@ -355,9 +378,11 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
         // This prevents race conditions where the client sends a follow-up message
         // before the response is saved to the database, causing orphaned parentMessageIds.
         if (client.savedMessageIds && !client.savedMessageIds.has(messageId)) {
+          const finalResponseMsg = { ...response, user: userId, unfinished: wasAbortedBeforeComplete };
+          await unmaskMessage(finalResponseMsg, conversationId);
           await saveMessage(
             reqCtx,
-            { ...response, user: userId, unfinished: wasAbortedBeforeComplete },
+            finalResponseMsg,
             { context: 'api/server/controllers/agents/request.js - resumable response end' },
           );
         }
@@ -748,13 +773,15 @@ const _LegacyAgentController = async (req, res, next, initializeClient, addTitle
 
       // Save the message if needed
       if (client.savedMessageIds && !client.savedMessageIds.has(messageId)) {
+        const finalResponseMsg = { ...finalResponse, user: userId };
+        await unmaskMessage(finalResponseMsg, conversationId);
         await saveMessage(
           {
             userId: req?.user?.id,
             isTemporary: req?.body?.isTemporary,
             interfaceConfig: req?.config?.interfaceConfig,
           },
-          { ...finalResponse, user: userId },
+          finalResponseMsg,
           { context: 'api/server/controllers/agents/request.js - response end' },
         );
       }

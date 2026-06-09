@@ -17,8 +17,10 @@ const { unmaskText } = require('~/server/services/Masking/masking.service');
 /**
  * Creates an unmasking wrapper around an SSE response object.
  *
- * This monkey-patches `res.write` so that every SSE chunk is inspected
+ * This monkey-patches `res.write` and `res.end` so that every chunk is inspected
  * for masked tokens and replaced with originals before transmission.
+ * Uses a promise queue to serialize writes and end calls to prevent race conditions.
+ * Buffers partial tokens to handle token splitting across chunks.
  *
  * @param {import('express').Response} res
  * @param {string} conversationId
@@ -30,51 +32,76 @@ function attachUnmaskInterceptor(res, conversationId) {
   }
 
   const originalWrite = res.write.bind(res);
+  const originalEnd = res.end.bind(res);
 
-  /**
-   * @param {string|Buffer} chunk
-   * @param {BufferEncoding} [encoding]
-   * @param {Function} [callback]
-   */
-  res.write = async function piiUnmaskWrite(chunk, encoding, callback) {
-    // Handle both Buffer and string chunks
-    let chunkStr;
-    try {
+  let queue = Promise.resolve();
+  let partialBuffer = '';
+
+  const PARTIAL_TOKEN_RE = /\[[A-Z_]*(?:_\d*)?$/;
+
+  const processChunk = async (chunk, isEnd) => {
+    let chunkStr = '';
+    if (chunk) {
       chunkStr = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : chunk;
-    } catch {
-      return originalWrite(chunk, encoding, callback);
     }
 
-    // Only process SSE data lines
-    if (typeof chunkStr !== 'string' || !chunkStr.includes('[')) {
-      return originalWrite(chunk, encoding, callback);
+    if (partialBuffer) {
+      chunkStr = partialBuffer + chunkStr;
+      partialBuffer = '';
     }
 
-    try {
-      const unmasked = await unmaskText(chunkStr, conversationId);
-      if (unmasked !== chunkStr) {
-        console.log(`\n[TESTING - piiUnmask] Replaced masked token in SSE chunk.`);
-        console.log(`  -> Original chunk: "${chunkStr.replace(/\n/g, '\\n')}"`);
-        console.log(`  -> Unmasked chunk: "${unmasked.replace(/\n/g, '\\n')}"\n`);
+    if (!isEnd) {
+      const match = chunkStr.match(PARTIAL_TOKEN_RE);
+      if (match) {
+        const partialIndex = match.index;
+        partialBuffer = chunkStr.slice(partialIndex);
+        chunkStr = chunkStr.slice(0, partialIndex);
       }
-      return originalWrite(
-        Buffer.isBuffer(chunk) ? Buffer.from(unmasked, 'utf8') : unmasked,
-        encoding,
-        callback,
-      );
-    } catch (err) {
-      logger.error('[piiUnmask] Failed to unmask SSE chunk — sending as-is', {
-        error: err.message,
-        conversationId,
-      });
-      return originalWrite(chunk, encoding, callback);
     }
+
+    if (chunkStr.includes('[')) {
+      try {
+        chunkStr = await unmaskText(chunkStr, conversationId);
+      } catch (err) {
+        logger.error('[piiUnmask] Failed to unmask chunk', {
+          error: err.message,
+          conversationId,
+        });
+      }
+    }
+
+    return Buffer.isBuffer(chunk) ? Buffer.from(chunkStr, 'utf8') : chunkStr;
+  };
+
+  res.write = function piiUnmaskWrite(chunk, encoding, callback) {
+    queue = queue.then(async () => {
+      const processed = await processChunk(chunk, false);
+      return new Promise((resolve) => {
+        originalWrite(processed, encoding, (err) => {
+          if (callback) callback(err);
+          resolve();
+        });
+      });
+    });
+    return true;
+  };
+
+  res.end = function piiUnmaskEnd(chunk, encoding, callback) {
+    queue = queue.then(async () => {
+      const processed = await processChunk(chunk, true);
+      return new Promise((resolve) => {
+        originalEnd(processed, encoding, (err) => {
+          if (callback) callback(err);
+          resolve();
+        });
+      });
+    });
   };
 }
 
 /**
  * Express middleware that attaches the SSE unmask interceptor to `res`.
- * Reads `req.masking.conversationId` set by the piiMask middleware.
+ * Reads `req.masking.conversationId` or resolves from queries/parameters.
  *
  * @type {import('express').RequestHandler}
  */
@@ -82,7 +109,9 @@ function piiUnmask(req, res, next) {
   const conversationId =
     req.masking?.conversationId ??
     req.body?.conversationId ??
-    req.query?.conversationId;
+    req.query?.conversationId ??
+    req.params?.streamId ??
+    req.params?.conversationId;
 
   if (conversationId) {
     attachUnmaskInterceptor(res, conversationId);

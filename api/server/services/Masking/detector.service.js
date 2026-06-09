@@ -58,6 +58,21 @@ const PATTERNS = {
   ENV_SECRET:
     /\b([A-Z][A-Z0-9_]{3,})=(?!(?:true|false|null|undefined|''|""))[^\s#]{4,}/g,
 
+  /** GitHub PAT */
+  GITHUB_TOKEN: /\b(?:ghp|gho|ghu|ghs|ghr)_[a-zA-Z0-9]{36}\b|\bgithub_pat_[a-zA-Z0-9_]{82}\b/g,
+
+  /** Stripe API Key */
+  STRIPE_KEY: /\b(?:sk|pk)_(?:live|test)_[0-9a-zA-Z]{24,}\b/g,
+
+  /** Google Cloud / Maps API Key */
+  GOOGLE_API_KEY: /\bAIzaSy[a-zA-Z0-9_\-]{33}\b/g,
+
+  /** Slack OAuth Token or Webhook URL */
+  SLACK_TOKEN: /\bxox[baprs]-[0-9]{10,13}-[a-zA-Z0-9]{24,}\b|https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]{8}\/B[A-Z0-9]{8}\/[A-Za-z0-9]{24}/g,
+
+  /** OpenAI API Key */
+  OPENAI_API_KEY: /\bsk-proj-[a-zA-Z0-9-_]{32,}\b|\bsk-[a-zA-Z0-9]{48}\b/g,
+
   /** Basic Name pattern (Title Case First Last) */
   NAME: /\b[A-Z][a-z]{1,15}\s[A-Z][a-z]{1,15}\b/g,
 };

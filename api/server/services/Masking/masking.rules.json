@@ -114,6 +114,46 @@
       "action": "block",
       "priority": 4,
       "description": "KEY=VALUE pairs that look like .env secrets — BLOCKED"
+    },
+    {
+      "id": "GITHUB_TOKEN",
+      "label": "GitHub Access Token",
+      "enabled": true,
+      "action": "block",
+      "priority": 5,
+      "description": "GitHub personal access tokens — BLOCKED"
+    },
+    {
+      "id": "STRIPE_KEY",
+      "label": "Stripe API Key",
+      "enabled": true,
+      "action": "block",
+      "priority": 6,
+      "description": "Stripe secret keys — BLOCKED"
+    },
+    {
+      "id": "GOOGLE_API_KEY",
+      "label": "Google API Key",
+      "enabled": true,
+      "action": "block",
+      "priority": 7,
+      "description": "Google Cloud / Maps API keys — BLOCKED"
+    },
+    {
+      "id": "SLACK_TOKEN",
+      "label": "Slack Token / Webhook",
+      "enabled": true,
+      "action": "block",
+      "priority": 8,
+      "description": "Slack OAuth tokens and Webhook URLs — BLOCKED"
+    },
+    {
+      "id": "OPENAI_API_KEY",
+      "label": "OpenAI API Key",
+      "enabled": true,
+      "action": "block",
+      "priority": 9,
+      "description": "OpenAI API keys — BLOCKED"
     }
   ]
 }
