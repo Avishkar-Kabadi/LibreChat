@@ -85,7 +85,7 @@ describe('detect() — TOKEN', () => {
 // ---------------------------------------------------------------------------
 describe('findBlockingMatch()', () => {
   test('blocks AWS Access Key ID', () => {
-    const text = 'export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE';
+    const text = 'export AWS_ACCESS_KEY_ID is AKIAIOSFODNN7EXAMPLE';
     const blocked = findBlockingMatch(text);
     expect(blocked).toBeDefined();
     expect(blocked.action).toBe('block');
