@@ -3,7 +3,7 @@ const fs = require('fs').promises;
 const express = require('express');
 const { logger } = require('@librechat/data-schemas');
 const { verifyAgentUploadPermission, resolveUploadErrorMessage } = require('@librechat/api');
-const { isAssistantsEndpoint } = require('librechat-data-provider');
+const { isAssistantsEndpoint, EToolResources } = require('librechat-data-provider');
 const {
   processAgentFileUpload,
   processImageFile,
@@ -20,6 +20,10 @@ router.post('/', async (req, res) => {
 
   try {
     filterFile({ req, image: true });
+
+    if (metadata.tool_resource === EToolResources.file_search) {
+      throw new Error('Image uploads are not supported for the File Search tool. Please upload a supported text document (e.g. PDF, TXT, DOCX).');
+    }
 
     metadata.temp_file_id = metadata.file_id;
     metadata.file_id = req.file_id;

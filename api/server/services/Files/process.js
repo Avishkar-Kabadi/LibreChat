@@ -450,6 +450,9 @@ const processFileUpload = async ({ req, res, metadata }) => {
   }
 
   const { file } = req;
+  if (metadata.tool_resource === EToolResources.file_search && file.mimetype.startsWith('image')) {
+    throw new Error('Image uploads are not supported for the File Search tool. Please upload a supported text document (e.g. PDF, TXT, DOCX).');
+  }
   const sanitizedUploadFn = createSanitizedUploadWrapper(handleFileUpload);
   const {
     id,
@@ -551,7 +554,7 @@ const processAgentFileUpload = async ({ req, res, metadata }) => {
   }
 
   if (tool_resource === EToolResources.file_search && file.mimetype.startsWith('image')) {
-    throw new Error('Image uploads are not supported for file search tool resources');
+    throw new Error('Image uploads are not supported for the File Search tool. Please upload a supported text document (e.g. PDF, TXT, DOCX).');
   }
 
   if (!messageAttachment && !agent_id) {

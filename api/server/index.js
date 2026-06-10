@@ -1,6 +1,9 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
+if (fs.existsSync(path.resolve(__dirname, '../../pii.env'))) {
+  require('dotenv').config({ path: path.resolve(__dirname, '../../pii.env') });
+}
 require('module-alias')({ base: path.resolve(__dirname, '..') });
 const cors = require('cors');
 const axios = require('axios');

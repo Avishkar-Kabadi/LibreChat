@@ -62,6 +62,27 @@ const {
 const { getModelsConfig } = require('~/server/controllers/ModelController');
 const { logViolation } = require('~/cache');
 const db = require('~/models');
+const { unmaskText } = require('~/server/services/Masking/masking.service');
+
+async function unmaskMessage(message, conversationId) {
+  if (!message || process.env.MASKING_ENABLED === 'false') {
+    return message;
+  }
+  if (typeof message.text === 'string' && message.text.includes('[')) {
+    message.text = await unmaskText(message.text, conversationId);
+  }
+  if (Array.isArray(message.content)) {
+    for (let part of message.content) {
+      if (part && typeof part.text === 'string' && part.text.includes('[')) {
+        part.text = await unmaskText(part.text, conversationId);
+      }
+      if (part && part.type && typeof part[part.type] === 'string' && part[part.type].includes('[')) {
+        part[part.type] = await unmaskText(part[part.type], conversationId);
+      }
+    }
+  }
+  return message;
+}
 
 /**
  * Creates a tool loader function for the agent.
@@ -156,6 +177,10 @@ async function loadPreviousMessages(conversationId, userId) {
 async function saveInputMessages(req, conversationId, inputMessages, agentId) {
   for (const msg of inputMessages) {
     if (msg.role === 'user') {
+      let text = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
+      if (text.includes('[')) {
+        text = await unmaskText(text, conversationId);
+      }
       await db.saveMessage(
         req,
         {
@@ -163,7 +188,7 @@ async function saveInputMessages(req, conversationId, inputMessages, agentId) {
           conversationId,
           parentMessageId: null,
           isCreatedByUser: true,
-          text: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content),
+          text,
           sender: 'User',
           endpoint: EModelEndpoint.agents,
           model: agentId,
@@ -194,6 +219,10 @@ async function saveResponseOutput(req, conversationId, responseId, response, age
         }
       }
     }
+  }
+
+  if (responseText.includes('[')) {
+    responseText = await unmaskText(responseText, conversationId);
   }
 
   // Save the assistant message

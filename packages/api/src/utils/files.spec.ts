@@ -544,6 +544,11 @@ describe('resolveUploadErrorMessage', () => {
     expect(resolveUploadErrorMessage({ message: msg })).toBe(msg);
   });
 
+  test('surfaces "not supported" errors', () => {
+    const msg = 'Image uploads are not supported for the File Search tool. Please upload a supported text document (e.g. PDF, TXT, DOCX).';
+    expect(resolveUploadErrorMessage({ message: msg })).toBe(msg);
+  });
+
   test('accepts a custom default message', () => {
     expect(resolveUploadErrorMessage(null, 'Custom default')).toBe('Custom default');
   });

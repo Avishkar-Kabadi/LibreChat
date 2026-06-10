@@ -29,6 +29,28 @@ const {
   addThreadMetadata,
   saveAssistantMessage,
 } = require('~/server/services/Threads');
+const { unmaskText } = require('~/server/services/Masking/masking.service');
+
+async function unmaskMessage(message, conversationId) {
+  if (!message || process.env.MASKING_ENABLED === 'false') {
+    return message;
+  }
+  if (typeof message.text === 'string' && message.text.includes('[')) {
+    message.text = await unmaskText(message.text, conversationId);
+  }
+  if (Array.isArray(message.content)) {
+    for (let part of message.content) {
+      if (part && typeof part.text === 'string' && part.text.includes('[')) {
+        part.text = await unmaskText(part.text, conversationId);
+      }
+      if (part && part.type && typeof part[part.type] === 'string' && part[part.type].includes('[')) {
+        part[part.type] = await unmaskText(part[part.type], conversationId);
+      }
+    }
+  }
+  return message;
+}
+
 const { runAssistant, createOnTextProgress } = require('~/server/services/AssistantService');
 const validateAuthor = require('~/server/middleware/assistants/validateAuthor');
 const { formatMessage, createVisionPrompt } = require('~/app/clients/prompts');
@@ -632,7 +654,9 @@ const chatV1 = async (req, res) => {
     if (userMessagePromise) {
       await userMessagePromise;
     }
-    await saveAssistantMessage(req, { ...responseMessage, model });
+    const finalResponseMsg = { ...responseMessage };
+    await unmaskMessage(finalResponseMsg, conversationId);
+    await saveAssistantMessage(req, { ...finalResponseMsg, model });
 
     if (parentMessageId === Constants.NO_PARENT && !_thread_id) {
       addTitle(req, {
