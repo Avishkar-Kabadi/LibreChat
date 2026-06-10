@@ -217,8 +217,13 @@ function detect(text, ruleOverrides) {
     }
   }
 
-  // Sort by start index, prioritise block actions on overlap
-  matches.sort((a, b) => a.start - b.start || (a.action === 'block' ? -1 : 1));
+  // Sort by start index, prioritise block actions, then prioritize longer matches on overlap
+  matches.sort(
+    (a, b) =>
+      a.start - b.start ||
+      (a.action === 'block' && b.action !== 'block' ? -1 : b.action === 'block' && a.action !== 'block' ? 1 : 0) ||
+      (b.end - b.start) - (a.end - a.start)
+  );
 
   return deduplicateOverlaps(matches);
 }

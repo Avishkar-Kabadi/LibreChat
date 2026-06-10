@@ -23,6 +23,8 @@ const {
   GetModelController,
 } = require('~/server/controllers/agents/openai');
 const { configMiddleware, piiMask, piiUnmask } = require('~/server/middleware');
+const { maskText } = require('~/server/services/Masking/masking.service');
+const { logger } = require('@librechat/data-schemas');
 const {
   checkAgentPermission,
   preAuthTenantMiddleware,
@@ -57,28 +59,42 @@ function openAiPiiAdapter(req, res, next) {
  *
  * @type {import('express').RequestHandler}
  */
-function openAiPiiRestore(req, res, next) {
+async function openAiPiiRestore(req, res, next) {
   const original = req.body._openAiMessages;
   if (!Array.isArray(original) || !req.masking) {
     return next();
   }
-  // Replace user message content with the masked version (best-effort per-message)
-  let remaining = req.body.text ?? '';
-  req.body.messages = original.map((m) => {
-    if (m.role !== 'user') {
-      return m;
-    }
-    const original_content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-    // Replace token-by-token based on masking metadata
-    let maskedContent = original_content;
-    if (req.masking?.maskedText) {
-      // Apply same token replacements from req.masking metadata
-      maskedContent = req.masking.maskedText.slice(0, original_content.length) || maskedContent;
-    }
-    return { ...m, content: maskedContent };
-  });
-  delete req.body._openAiMessages;
-  next();
+  const conversationId = req.masking.conversationId;
+  try {
+    req.body.messages = await Promise.all(
+      original.map(async (m) => {
+        if (m.role !== 'user') {
+          return m;
+        }
+        if (typeof m.content === 'string') {
+          const { maskedText } = await maskText(m.content, conversationId);
+          return { ...m, content: maskedText };
+        } else if (Array.isArray(m.content)) {
+          const content = await Promise.all(
+            m.content.map(async (part) => {
+              if (part.type === 'text' && typeof part.text === 'string') {
+                const { maskedText } = await maskText(part.text, conversationId);
+                return { ...part, text: maskedText };
+              }
+              return part;
+            })
+          );
+          return { ...m, content };
+        }
+        return m;
+      })
+    );
+    delete req.body._openAiMessages;
+    next();
+  } catch (err) {
+    logger.error('[openai pii restore] Failed to mask messages', err);
+    next();
+  }
 }
 
 const router = express.Router();

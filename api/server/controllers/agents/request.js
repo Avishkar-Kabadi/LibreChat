@@ -270,20 +270,20 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
         const onStart = (userMsg, respMsgId, _isNewConvo) => {
           userMessage = userMsg;
 
-          // Restore unmasked text for the UI and Database
+          let uiUserMessage = userMessage;
           if (req.masking && req.masking.originalText) {
-            userMessage.text = req.masking.originalText;
+            uiUserMessage = {
+              ...userMessage,
+              text: req.masking.originalText,
+            };
             if (typeof userMessage.content === 'string') {
-              userMessage.content = req.masking.originalText;
+              uiUserMessage.content = req.masking.originalText;
             } else if (Array.isArray(userMessage.content)) {
-              userMessage.content.forEach((part) => {
-                if (part.type === 'text') {
-                  // Basic restore, assuming it was fully replaced
-                  // (if it's identical to maskedText)
-                  if (part.text === req.masking.maskedText) {
-                    part.text = req.masking.originalText;
-                  }
+              uiUserMessage.content = userMessage.content.map((part) => {
+                if (part.type === 'text' && part.text === req.masking.maskedText) {
+                  return { ...part, text: req.masking.originalText };
                 }
+                return part;
               });
             }
           }
@@ -295,13 +295,13 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
               messageId: userMessage.messageId,
               parentMessageId: userMessage.parentMessageId,
               conversationId: userMessage.conversationId,
-              text: userMessage.text,
+              text: uiUserMessage.text,
             },
           });
 
           GenerationJobManager.emitChunk(streamId, {
             created: true,
-            message: userMessage,
+            message: uiUserMessage,
             streamId,
           });
         };
@@ -369,6 +369,18 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
         };
 
         if (!client.skipSaveUserMessage && userMessage) {
+          if (req.masking && req.masking.originalText) {
+            userMessage.text = req.masking.originalText;
+            if (typeof userMessage.content === 'string') {
+              userMessage.content = req.masking.originalText;
+            } else if (Array.isArray(userMessage.content)) {
+              userMessage.content.forEach((part) => {
+                if (part.type === 'text' && part.text === req.masking.maskedText) {
+                  part.text = req.masking.originalText;
+                }
+              });
+            }
+          }
           await saveMessage(reqCtx, userMessage, {
             context: 'api/server/controllers/agents/request.js - resumable user message',
           });
@@ -684,20 +696,26 @@ const _LegacyAgentController = async (req, res, next, initializeClient, addTitle
      */
     const onStart = (userMsg, respMsgId, _isNewConvo) => {
       userMessage = userMsg;
+
+      let uiUserMessage = userMessage;
       if (req.masking && req.masking.originalText) {
-        userMessage.text = req.masking.originalText;
+        uiUserMessage = {
+          ...userMessage,
+          text: req.masking.originalText,
+        };
         if (typeof userMessage.content === 'string') {
-          userMessage.content = req.masking.originalText;
+          uiUserMessage.content = req.masking.originalText;
         } else if (Array.isArray(userMessage.content)) {
-          userMessage.content.forEach((part) => {
+          uiUserMessage.content = userMessage.content.map((part) => {
             if (part.type === 'text' && part.text === req.masking.maskedText) {
-              part.text = req.masking.originalText;
+              return { ...part, text: req.masking.originalText };
             }
+            return part;
           });
         }
       }
 
-      sendEvent(res, { message: userMessage, created: true });
+      sendEvent(res, { message: uiUserMessage, created: true });
       userMessageId = userMessage.messageId;
       responseMessageId = respMsgId;
 
@@ -708,7 +726,7 @@ const _LegacyAgentController = async (req, res, next, initializeClient, addTitle
           messageId: userMessage.messageId,
           parentMessageId: userMessage.parentMessageId,
           conversationId,
-          text: userMessage.text,
+          text: uiUserMessage.text,
         },
       });
     };
@@ -809,6 +827,18 @@ const _LegacyAgentController = async (req, res, next, initializeClient, addTitle
 
     // Save user message if needed
     if (!client.skipSaveUserMessage) {
+      if (req.masking && req.masking.originalText) {
+        userMessage.text = req.masking.originalText;
+        if (typeof userMessage.content === 'string') {
+          userMessage.content = req.masking.originalText;
+        } else if (Array.isArray(userMessage.content)) {
+          userMessage.content.forEach((part) => {
+            if (part.type === 'text' && part.text === req.masking.maskedText) {
+              part.text = req.masking.originalText;
+            }
+          });
+        }
+      }
       await saveMessage(
         {
           userId: req?.user?.id,

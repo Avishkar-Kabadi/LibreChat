@@ -26,6 +26,8 @@ const {
   listModels,
 } = require('~/server/controllers/agents/responses');
 const { configMiddleware, piiMask, piiUnmask } = require('~/server/middleware');
+const { maskText } = require('~/server/services/Masking/masking.service');
+const { logger } = require('@librechat/data-schemas');
 const {
   checkAgentPermission,
   preAuthTenantMiddleware,
@@ -65,23 +67,47 @@ function responsesPiiAdapter(req, res, next) {
  *
  * @type {import('express').RequestHandler}
  */
-function responsesPiiRestore(req, res, next) {
-  if (!req.body._responsesInput || !req.masking) {
+async function responsesPiiRestore(req, res, next) {
+  const original = req.body._responsesInput;
+  if (!original || !req.masking) {
     return next();
   }
-  const maskedText = req.body.text;
-  if (typeof req.body._responsesInput === 'string') {
-    req.body.input = maskedText;
-  } else if (Array.isArray(req.body._responsesInput)) {
-    req.body.input = req.body._responsesInput.map((item) => {
-      if (item?.role !== 'user') {
-        return item;
-      }
-      return { ...item, content: maskedText };
-    });
+  const conversationId = req.masking.conversationId;
+  try {
+    if (typeof original === 'string') {
+      const { maskedText } = await maskText(original, conversationId);
+      req.body.input = maskedText;
+    } else if (Array.isArray(original)) {
+      req.body.input = await Promise.all(
+        original.map(async (item) => {
+          if (item?.role !== 'user') {
+            return item;
+          }
+          if (typeof item.content === 'string') {
+            const { maskedText } = await maskText(item.content, conversationId);
+            return { ...item, content: maskedText };
+          } else if (Array.isArray(item.content)) {
+            const content = await Promise.all(
+              item.content.map(async (part) => {
+                if (part.type === 'text' && typeof part.text === 'string') {
+                  const { maskedText } = await maskText(part.text, conversationId);
+                  return { ...part, text: maskedText };
+                }
+                return part;
+              })
+            );
+            return { ...item, content };
+          }
+          return item;
+        })
+      );
+    }
+    delete req.body._responsesInput;
+    next();
+  } catch (err) {
+    logger.error('[responses pii restore] Failed to mask input', err);
+    next();
   }
-  delete req.body._responsesInput;
-  next();
 }
 
 const router = express.Router();
